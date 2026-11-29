@@ -5,8 +5,13 @@
 //
 // BACKEND DEPENDENCY (not in this repo): the sms-consent edge function must accept { source: "standalone_page", ... } and wording_version "v3",
 // and a gathering-less consent RPC must exist. Until then the edge answers an error and this module maps it to "unavailable" (never to success).
-// "Almost done, reply YES" is shown ONLY when the edge function answers 200 { ok: true }; enrollment exists only after the handset replies YES. Consent is never inferred from a host-entered number: this path
-// carries only what the person typed into this page plus an explicit true checkbox.
+// "Almost done, text YES" is shown ONLY when the edge function answers 200 { ok: true }; enrollment exists only after the person texts YES from their own phone.
+// Consent is never inferred from a host-entered number: this path carries only what the person typed into this page plus an explicit true checkbox.
+//
+// LIVE-MODE COPY (STANDALONE_COPY, REVOKE_COPY) describes the design in SMS_PRODUCTION_RELEASE_PACKAGE_V4/V5 (app repo): the page records a PENDING request only,
+// Place & Plenty sends NOTHING before the person texts YES from that phone to the program number, and after a valid YES it sends exactly one fixed
+// confirmation text. It renders only when NEXT_PUBLIC_SMS_STANDALONE_OPT_IN is "true" (the form, its success card and the Stop texts form are the
+// live-only parts of the page). DRAFT: COUNSEL MUST APPROVE THIS COPY BEFORE THE FLAG IS TURNED ON.
 
 export const STANDALONE_WORDING_VERSION = "v3";
 export const STANDALONE_SOURCE = "standalone_page";
@@ -20,11 +25,29 @@ export const STANDALONE_CONSENT_WORDING =
 export const SMS_TERMS_URL_TEXT = "placeandplenty.com/terms";
 export const SMS_PRIVACY_URL_TEXT = "placeandplenty.com/privacy";
 
+// The program's toll-free number (Telnyx toll-free verification, request a41b5aed-de56-52ad-bd93-970b15904872). People text YES to it to finish signing up,
+// and the one confirmation text comes from it. Must equal CONFIRMATION_FROM_E164 in the app repo (supabase/proposed/sms-edge/src/confirmationReply.ts).
+export const SMS_PROGRAM_NUMBER_E164 = "+18448331663";
+export const SMS_PROGRAM_NUMBER_DISPLAY = "(844) 833-1663";
+// How long a page sign-up waits for the YES. Must equal the expiry the app repo's consent SQL sets (sms_consent_requests.expires_at = now() + 24 hours,
+// steps 20261118320000 and 20261125420000). The pending TTL is an open founder decision: change the SQL and this value together.
+export const PENDING_CONFIRM_HOURS = 24;
+/** Opens the phone's messages app addressed to the program number with "YES" typed in; the person still presses send themselves. */
+export const SMS_TEXT_YES_HREF = `sms:${SMS_PROGRAM_NUMBER_E164}?&body=YES`;
+
 export const STANDALONE_COPY = {
+  howItWorksHeading: "How signing up works",
+  howItWorks: [
+    "Enter your own US mobile number and tick the box.",
+    `From that phone, text YES to ${SMS_PROGRAM_NUMBER_DISPLAY} within ${PENDING_CONFIRM_HOURS} hours. You are not signed up until you do.`,
+    "We text you once to confirm. Place & Plenty does not text you before your YES.",
+  ],
   needCheckbox: "Please tick the box to agree to texts.",
   needPhone: "Please enter a valid US mobile number.",
   // Identical for every number (new, repeat, already confirmed, previously opted out, rate limited): it must never reveal a number's state or claim enrollment.
-  success: "Almost done. If this number can receive texts from us, we'll send a message from Place & Plenty. Reply YES to that message to confirm. You are not signed up until you reply YES. Reply STOP at any time to opt out.",
+  success: `Almost done. To finish signing up, text YES to ${SMS_PROGRAM_NUMBER_DISPLAY} from the phone with this number within ${PENDING_CONFIRM_HOURS} hours. You are not signed up until you do, and Place & Plenty will not text you before then. When we get your YES, we'll text you once to confirm. If you once replied STOP to a Place & Plenty text, text START to ${SMS_PROGRAM_NUMBER_DISPLAY} first, then sign up here again. Reply STOP at any time to opt out.`,
+  textYesLink: "Text YES now",
+  textYesHint: "Opens your messages app with YES filled in. Use it on the phone that has the number you entered.",
   rateLimited: "Too many attempts. Please wait a few minutes and try again.",
   unavailable: "Signing up for texts isn't available right now. Nothing was saved. Your RSVPs and invitations are not affected.",
   failed: "Something went wrong and nothing was saved. Please try again.",
@@ -33,15 +56,18 @@ export const STANDALONE_COPY = {
 export const STANDALONE_ACTION_REVOKE = "revoke";
 export const REVOKE_MIN_FILL_MS = 1000;   // a revoke is just a number; lower floor than opt-in so a real STOP request is never silently dropped
 
+// A stop made on this page (keyword WEB_STOP) is NOT lifted by START, and a later sign-up on this page is refused while it stands (app repo: sms_clear_opt_out
+// keeps WEB_STOP; sms_record_standalone_consent records nothing for a suppressed number). So this copy promises no way back. If the founder adopts the
+// recommended WEB_STOP policy (a fresh page sign-up plus a YES from the handset lifts a page stop), the intro and success lines change with it.
 export const REVOKE_COPY = {
+  intro: "Want to stop? Reply STOP to any Place & Plenty text, or enter your number here and we will stop texting it. This applies to everything Place & Plenty sends. Signing up again on this page will not turn texts back on after you stop them here.",
   needPhone: "Please enter a valid US mobile number.",
-  success: "Done. If this number was signed up, it is now opted out and Place & Plenty will send it no more texts. You can also reply STOP to any Place & Plenty text. To turn texts back on later, reply START to a Place & Plenty text.",
+  success: "Done. If this number was signed up, it is now opted out, and Place & Plenty will send it no more texts. Signing up again on this page will not turn texts back on. You can also reply STOP to any Place & Plenty text.",
   rateLimited: "Too many attempts. Please wait a few minutes and try again. You can also reply STOP to any Place & Plenty text.",
   unavailable: "Stopping texts from this page isn't available right now. Nothing was saved. You can reply STOP to any Place & Plenty text to opt out.",
   failed: "Something went wrong and nothing was saved. Please try again, or reply STOP to any Place & Plenty text.",
 };
 
-/** Anything other than the exact string "true" is OFF. */
 /** Preview mode (founder decision P1): the real consent disclosures are shown, but the form is inert: no number is accepted, stored or texted.
  *  Active only when NEXT_PUBLIC_SMS_STANDALONE_PREVIEW is exactly "true" AND the real flag is not "true". The API stays closed (404) in preview. */
 export function isStandalonePreview(env: Record<string, string | undefined> = process.env): boolean {
@@ -55,6 +81,7 @@ export const PREVIEW_COPY = {
   stop: "Place & Plenty is not sending texts yet, so there is nothing to stop. Once texts begin, you can reply STOP to any message to opt out, or HELP for help.",
 };
 
+/** Anything other than the exact string "true" is OFF. */
 export function isStandaloneOptInEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.NEXT_PUBLIC_SMS_STANDALONE_OPT_IN === "true";
 }

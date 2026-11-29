@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  PREVIEW_COPY, SMS_PRIVACY_URL_TEXT, SMS_TERMS_URL_TEXT, STANDALONE_CONSENT_WORDING, STANDALONE_COPY as t, REVOKE_COPY as rc, looksLikeUsPhone,
+  PREVIEW_COPY, SMS_PRIVACY_URL_TEXT, SMS_TERMS_URL_TEXT, SMS_TEXT_YES_HREF, STANDALONE_CONSENT_WORDING, STANDALONE_COPY as t, REVOKE_COPY as rc, looksLikeUsPhone,
 } from "@/lib/sms-standalone-opt-in";
 
 // Standalone guest-entered opt-in form. The checkbox starts UNCHECKED and is never pre-ticked. The honeypot ("website") is visually hidden and
@@ -49,11 +49,24 @@ export default function SmsOptInStandalone() {
     setBusy(false);
   }
 
+  // Pending only: nothing is sent to the number; the person finishes by texting YES from their own phone (the link just pre-fills that text).
   if (result) {
-    return <p role="status" className="rounded-card border border-sage/30 bg-white p-5 font-body text-forest" data-testid="sms-opt-in-success">{t.success}</p>;
+    return (
+      <div role="status" className="rounded-card border border-sage/30 bg-white p-5 font-body text-forest" data-testid="sms-opt-in-success">
+        <p>{t.success}</p>
+        <a href={SMS_TEXT_YES_HREF} className="mt-4 inline-block rounded-full bg-forest px-6 py-3 font-semibold text-offwhite focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2" data-testid="sms-opt-in-text-yes">{t.textYesLink}</a>
+        <p className="mt-2 text-xs text-forest/70">{t.textYesHint}</p>
+      </div>
+    );
   }
   return (
     <form onSubmit={submit} noValidate className="space-y-5" data-testid="sms-opt-in-form">
+      <div data-testid="sms-opt-in-how">
+        <h3 className="font-body text-sm font-bold text-forest">{t.howItWorksHeading}</h3>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 font-body text-sm text-forest/80">
+          {t.howItWorks.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      </div>
       <div>
         <label htmlFor="sms-phone" className="block font-body text-sm font-bold text-forest">Mobile number</label>
         <input id="sms-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={32} value={phone}

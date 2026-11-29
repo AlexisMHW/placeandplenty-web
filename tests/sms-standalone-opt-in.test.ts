@@ -24,9 +24,16 @@ test("wording carries sender, frequency, rates, STOP, HELP, not-a-condition, ter
     assert.ok(STANDALONE_CONSENT_WORDING.includes(n), n);
 });
 
+// The app repo (placeandplenty-native) for cross-repo parity checks: PP_APP_REPO when set, otherwise a sibling checkout. Skipped when neither exists.
+const appRepoFile = (rel: string): URL | null => {
+  const roots = [process.env.PP_APP_REPO ? new URL(`file://${process.env.PP_APP_REPO.replace(/\/?$/, "/")}`) : null, new URL("../../placeandplenty-native/", import.meta.url)];
+  for (const r of roots) if (r && existsSync(new URL(rel, r))) return new URL(rel, r);
+  return null;
+};
+
 test("wording v3 matches the edge function when it has v3 (skips otherwise)", (t) => {
-  const edge = new URL("../../placeandplenty-native/supabase/proposed/sms-edge/src/consent.ts", import.meta.url);
-  if (!existsSync(edge)) return t.skip("app repo not beside web repo");
+  const edge = appRepoFile("supabase/proposed/sms-edge/src/consent.ts");
+  if (!edge) return t.skip("app repo not found (set PP_APP_REPO)");
   const m = readFileSync(edge, "utf8").match(/\n  v3: '((?:[^'\\]|\\.)*)',/);
   if (!m) return t.skip("edge consent.ts has no v3 yet: BLOCKER, backend must add identical v3 wording");
   assert.equal(m[1].replace(/\\'/g, "'"), STANDALONE_CONSENT_WORDING);
@@ -95,7 +102,7 @@ test("UI/page contract: unchecked box, honeypot, flag-gated page, links, disclos
 });
 
 // ---- Voluntary revoke ("Stop texts") -------------------------------------------------------------------------------
-import { REVOKE_MIN_FILL_MS, forwardStandaloneRevoke, validateRevokeInput } from "../lib/sms-standalone-opt-in.ts";
+import { REVOKE_COPY, REVOKE_MIN_FILL_MS, forwardStandaloneRevoke, validateRevokeInput } from "../lib/sms-standalone-opt-in.ts";
 const rgood = { action: "revoke", phone: "(202) 555-0123", website: "", startedAt: T0 };
 const rcfg = { ...cfg, now: () => T0 + REVOKE_MIN_FILL_MS + 500 };
 
@@ -145,10 +152,10 @@ test("revoke UI/route contract: Stop texts form on the page, states STOP reply, 
   assert.match(ui, /export function SmsStopTexts/); assert.match(ui, /action: "revoke"/); assert.match(ui, /name="website"/);
   assert.doesNotMatch(ui, /SERVICE_ROLE|functions\/v1|ANON_KEY/);
   const page = read("app/sms-opt-in/page.tsx");
-  for (const n of ["SmsStopTexts", "Stop texts", "Reply STOP to any Place &amp; Plenty text", "sms-stop-card", "will not turn texts back on"]) assert.ok(page.includes(n), n);
+  for (const n of ["SmsStopTexts", "Stop texts", "REVOKE_COPY.intro", "sms-stop-card"]) assert.ok(page.includes(n), n);
+  assert.match(REVOKE_COPY.intro, /Reply STOP to any Place & Plenty text/); assert.match(REVOKE_COPY.intro, /will not turn texts back on/);
   const route = read("app/api/sms-opt-in/route.ts");
   assert.match(route, /forwardStandaloneRevoke/); assert.match(route, /allowRevoke/); assert.match(route, /origin !== new URL\(request\.url\)\.origin/); assert.doesNotMatch(route, /SERVICE_ROLE/);
-  assert.match(read("lib/sms-standalone-opt-in.ts"), /reply START/i);
 });
 
 test("preview mode: only exact 'true', never alongside the live flag, and the API stays closed", () => {
@@ -181,4 +188,77 @@ test("terms, privacy and support link to the SMS opt-in preview", () => {
     assert.match(read(f), /href="\/sms-opt-in"/, f);
   }
   assert.match(read("app/(marketing)/terms/page.tsx"), /<\/Link>\{" "\}\s*\(sign-up is not open yet\)/);
+});
+
+// ---- Live-mode copy (V4/V5 design: the person texts YES first; nothing is sent before that; then exactly one confirmation text) ----------------------
+import {
+  PENDING_CONFIRM_HOURS, SMS_PROGRAM_NUMBER_DISPLAY, SMS_PROGRAM_NUMBER_E164, SMS_TEXT_YES_HREF, STANDALONE_COPY,
+} from "../lib/sms-standalone-opt-in.ts";
+
+test("live success copy: text YES from that phone to the program number, not signed up until then, nothing sent before YES, one confirmation", () => {
+  const s = STANDALONE_COPY.success;
+  for (const n of [`text YES to ${SMS_PROGRAM_NUMBER_DISPLAY}`, "from the phone with this number", `within ${PENDING_CONFIRM_HOURS} hours`, "You are not signed up until you do",
+    "will not text you before then", "text you once to confirm", "Reply STOP at any time to opt out"]) assert.ok(s.includes(n), n);
+  // the old design (the app texts first and asks for a reply) must be gone, and nothing may claim enrollment before the YES
+  assert.doesNotMatch(s, /reply YES to (?:that|our|this|the) (?:message|text)/i);
+  assert.doesNotMatch(s, /we(?:'ll| will) send (?:you )?a (?:message|text)/i);
+  assert.doesNotMatch(s, /\byou(?:'re| are) (?:now )?(?:signed up|subscribed|enrolled|confirmed)\b/i);
+  // one string for every outcome (new, repeat, confirmed, suppressed, rate limited, honeypot): it names no state of the number
+  assert.doesNotMatch(s, /already signed up|\bopted out\b|\bsuppressed\b/i);
+});
+
+test("live how-it-works steps and the text-YES link use the same number and time limit as the success copy", () => {
+  assert.equal(SMS_PROGRAM_NUMBER_E164, "+18448331663");
+  assert.equal(SMS_PROGRAM_NUMBER_DISPLAY.replace(/\D/g, ""), SMS_PROGRAM_NUMBER_E164.slice(2));
+  assert.equal(SMS_TEXT_YES_HREF, "sms:+18448331663?&body=YES");
+  assert.equal(STANDALONE_COPY.howItWorks.length, 3);
+  assert.ok(STANDALONE_COPY.howItWorks[1].includes(`text YES to ${SMS_PROGRAM_NUMBER_DISPLAY} within ${PENDING_CONFIRM_HOURS} hours`));
+  assert.match(STANDALONE_COPY.howItWorks.join(" "), /does not text you before your YES/);
+  assert.match(STANDALONE_COPY.howItWorks.join(" "), /own US mobile number/);
+});
+
+test("live revoke copy promises no way back the backend does not honour (START keeps a page stop; a page sign-up is refused while it stands)", () => {
+  for (const [k, v] of Object.entries(REVOKE_COPY)) assert.doesNotMatch(v, /\b(?:reply|text) START\b|START to/i, k);
+  assert.match(REVOKE_COPY.success, /will not turn texts back on/);
+  assert.match(REVOKE_COPY.intro, /will not turn texts back on after you stop them here/);
+  assert.doesNotMatch(read("app/sms-opt-in/page.tsx"), /replying START/i);
+});
+
+test("live-only rendering: the form, how-it-works, success card, text-YES link and Stop texts form exist only behind the live flag", () => {
+  const page = read("app/sms-opt-in/page.tsx");
+  const openBranch = page.slice(page.indexOf("{open ? ("), page.indexOf(") : preview ? ("));
+  assert.ok(openBranch.includes("<SmsOptInStandalone />"));
+  assert.equal(page.split("<SmsOptInStandalone").length - 1, 1, "rendered exactly once, in the open branch");
+  const stopBlock = page.slice(page.indexOf("{open && ("), page.indexOf("{preview && ("));
+  for (const n of ["<SmsStopTexts />", "REVOKE_COPY.intro"]) { assert.ok(stopBlock.includes(n), n); assert.equal(page.split(n).length - 1, 1, n); }
+  const ui = read("components/guest/SmsOptInStandalone.tsx");
+  const live = ui.slice(ui.indexOf("export default function SmsOptInStandalone"), ui.indexOf("export function SmsStopTexts"));
+  for (const n of ["t.success", "SMS_TEXT_YES_HREF", "t.howItWorks", "t.textYesLink"]) assert.ok(live.includes(n), n);
+  const preview = ui.slice(ui.indexOf("export function SmsOptInPreview"));
+  assert.doesNotMatch(preview, /STANDALONE_COPY|\bt\.|SMS_TEXT_YES_HREF|howItWorks/);
+  // closed state: no YES instruction, no number collected
+  const closed = page.slice(page.indexOf('data-testid="sms-opt-in-coming-soon"'));
+  assert.doesNotMatch(closed.slice(0, closed.indexOf("</p>")), /\bYES\b|844/);
+  // flag off: API closed for both actions regardless of body (no pending request can be created)
+  assert.equal(isStandaloneOptInEnabled({ NEXT_PUBLIC_SMS_STANDALONE_PREVIEW: "true" }), false);
+});
+
+test("cross-repo: the number, the time limit, YES, START/WEB_STOP behaviour and the confirmation text match the app repo (skips without it)", (t) => {
+  const conf = appRepoFile("supabase/proposed/sms-edge/src/confirmationReply.ts");
+  const hook = appRepoFile("supabase/proposed/sms-edge/src/webhook.ts");
+  const req = appRepoFile("supabase/qa_package/followup_sms_prod/src/20261125420000_sms_reconsent_after_stop.sql");
+  const ro = appRepoFile("supabase/qa_package/followup_sms_prod/src/20261125410000_sms_webhook_receive_only.sql");
+  if (!conf || !hook || !req || !ro) return t.skip("app repo not found (set PP_APP_REPO)");
+  assert.match(readFileSync(conf, "utf8"), new RegExp(`CONFIRMATION_FROM_E164 = '\\${SMS_PROGRAM_NUMBER_E164}'`));
+  const w = readFileSync(hook, "utf8");
+  assert.match(w, /const CONFIRM_WORDS = new Set\(\['yes', 'y'\]\)/);           // "text YES" is the confirming keyword
+  assert.match(w, /const START_WORDS = new Set\(\['start', 'unstop'\]\)/);
+  assert.match(w, /export const CONFIRMATION_REPLY = "Place & Plenty: You're confirmed/);   // the one confirmation text the copy promises
+  const sql = readFileSync(req, "utf8");
+  const fn = sql.slice(sql.indexOf("function public.sms_record_standalone_consent"), sql.indexOf("function public.sms_confirm_consent_by_reply"));
+  assert.match(fn, new RegExp(`now\\(\\) \\+ interval '${PENDING_CONFIRM_HOURS} hours'`));
+  assert.match(fn, /state = 'opted_out'[\s\S]*return jsonb_build_object\('ok', true, 'status', 'blocked', 'reason', 'suppressed'\)/);  // suppressed: nothing recorded
+  const clear = readFileSync(ro, "utf8").match(/elsif s\.last_keyword in \(([^)]*)\)/)![1];
+  assert.match(clear, /'STOP'/);            // START lifts the person's own STOP ("text START first, then sign up here again")
+  assert.doesNotMatch(clear, /WEB_STOP/);   // ...but never a stop made on this page (so the revoke copy offers no way back)
 });
