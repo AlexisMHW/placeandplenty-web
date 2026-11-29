@@ -22,7 +22,7 @@ Consent wording v3 (shown next to the checkbox; must be identical in the edge fu
 - RSVP reminder: "Place & Plenty: Reminder to RSVP for Friday Supper (Nov 22). https://placeandplenty.com/invite/<link>. Reply STOP to opt out, HELP for help."
 - Gathering update: "Place & Plenty: Update for Friday Supper: the start time is now 7:00 PM. Reply STOP to opt out, HELP for help."
 - HELP reply: "Place & Plenty: For help email support via placeandplenty.com/support. Msg&data rates may apply. Reply STOP to opt out."
-- STOP reply: "Place & Plenty: You are opted out and will get no more texts. Reply START to resubscribe."
+- STOP reply: sent by the carrier / Telnyx on toll-free, not by Place & Plenty (we cannot change or turn it off; its wording is the carrier's). Our draft above ("Reply START to resubscribe") was withdrawn on 2026-11-29: START alone never restores consent here. After a STOP, texts resume only after a new sign-up on placeandplenty.com/sms-opt-in confirmed by a YES text (and, because the carrier blocks texts after STOP, the person texts START first so the confirmation can reach them).
 Names, dates and links above are illustrative placeholders, not real sends. No SMS has been sent.
 
 ## 4. URLs

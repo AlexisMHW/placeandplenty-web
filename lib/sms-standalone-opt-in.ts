@@ -8,7 +8,7 @@
 // "Almost done, text YES" is shown ONLY when the edge function answers 200 { ok: true }; enrollment exists only after the person texts YES from their own phone.
 // Consent is never inferred from a host-entered number: this path carries only what the person typed into this page plus an explicit true checkbox.
 //
-// LIVE-MODE COPY (STANDALONE_COPY, REVOKE_COPY) describes the design in SMS_PRODUCTION_RELEASE_PACKAGE_V4/V5 (app repo): the page records a PENDING request only,
+// LIVE-MODE COPY (STANDALONE_COPY, REVOKE_COPY) describes the design in SMS_PRODUCTION_RELEASE_PACKAGE_V6 (app repo): the page records a PENDING request only,
 // Place & Plenty sends NOTHING before the person texts YES from that phone to the program number, and after a valid YES it sends exactly one fixed
 // confirmation text. It renders only when NEXT_PUBLIC_SMS_STANDALONE_OPT_IN is "true" (the form, its success card and the Stop texts form are the
 // live-only parts of the page). DRAFT: COUNSEL MUST APPROVE THIS COPY BEFORE THE FLAG IS TURNED ON.
@@ -45,7 +45,9 @@ export const STANDALONE_COPY = {
   needCheckbox: "Please tick the box to agree to texts.",
   needPhone: "Please enter a valid US mobile number.",
   // Identical for every number (new, repeat, already confirmed, previously opted out, rate limited): it must never reveal a number's state or claim enrollment.
-  success: `Almost done. To finish signing up, text YES to ${SMS_PROGRAM_NUMBER_DISPLAY} from the phone with this number within ${PENDING_CONFIRM_HOURS} hours. You are not signed up until you do, and Place & Plenty will not text you before then. When we get your YES, we'll text you once to confirm. If you once replied STOP to a Place & Plenty text, text START to ${SMS_PROGRAM_NUMBER_DISPLAY} first, then sign up here again. Reply STOP at any time to opt out.`,
+  // START wording (founder rule 2026-11-29): START alone never signs anyone up. After a STOP from the phone the carrier blocks our texts until START, so a
+  // person who texted STOP texts START first (so the one confirmation can reach them), then YES. The page sign-up just made is what YES confirms.
+  success: `Almost done. To finish signing up, text YES to ${SMS_PROGRAM_NUMBER_DISPLAY} from the phone with this number within ${PENDING_CONFIRM_HOURS} hours. You are not signed up until you do, and Place & Plenty will not text you before then. When we get your YES, we'll text you once to confirm. If you once replied STOP to a Place & Plenty text, first text START to ${SMS_PROGRAM_NUMBER_DISPLAY} so our texts can reach you, then text YES. START by itself does not sign you up. Reply STOP at any time to opt out.`,
   textYesLink: "Text YES now",
   textYesHint: "Opens your messages app with YES filled in. Use it on the phone that has the number you entered.",
   rateLimited: "Too many attempts. Please wait a few minutes and try again.",
@@ -56,13 +58,12 @@ export const STANDALONE_COPY = {
 export const STANDALONE_ACTION_REVOKE = "revoke";
 export const REVOKE_MIN_FILL_MS = 1000;   // a revoke is just a number; lower floor than opt-in so a real STOP request is never silently dropped
 
-// A stop made on this page (keyword WEB_STOP) is NOT lifted by START, and a later sign-up on this page is refused while it stands (app repo: sms_clear_opt_out
-// keeps WEB_STOP; sms_record_standalone_consent records nothing for a suppressed number). So this copy promises no way back. If the founder adopts the
-// recommended WEB_STOP policy (a fresh page sign-up plus a YES from the handset lifts a page stop), the intro and success lines change with it.
+// Founder rule 2026-11-29, app repo SQL step 10 (20261129440000): START never restores anything, and after any stop (a reply STOP, this page's
+// "Stop texts", or both) the ONLY way back is a new sign-up on this page confirmed by a YES text from that phone. The copy says exactly that.
 export const REVOKE_COPY = {
-  intro: "Want to stop? Reply STOP to any Place & Plenty text, or enter your number here and we will stop texting it. This applies to everything Place & Plenty sends. Signing up again on this page will not turn texts back on after you stop them here.",
+  intro: "Want to stop? Reply STOP to any Place & Plenty text, or enter your number here and we will stop texting it. This applies to everything Place & Plenty sends. To turn texts back on later, sign up again on this page and then text YES from that phone.",
   needPhone: "Please enter a valid US mobile number.",
-  success: "Done. If this number was signed up, it is now opted out, and Place & Plenty will send it no more texts. Signing up again on this page will not turn texts back on. You can also reply STOP to any Place & Plenty text.",
+  success: "Done. If this number was signed up, it is now opted out, and Place & Plenty will send it no more texts. To turn texts back on later, sign up again on this page and then text YES from that phone. You can also reply STOP to any Place & Plenty text.",
   rateLimited: "Too many attempts. Please wait a few minutes and try again. You can also reply STOP to any Place & Plenty text.",
   unavailable: "Stopping texts from this page isn't available right now. Nothing was saved. You can reply STOP to any Place & Plenty text to opt out.",
   failed: "Something went wrong and nothing was saved. Please try again, or reply STOP to any Place & Plenty text.",
