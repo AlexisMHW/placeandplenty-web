@@ -172,6 +172,7 @@ test("preview copy is truthful: says not open, collects nothing, sends nothing, 
   assert.match(all, /collects your number|not accepting/i);
   assert.match(all, /not sending texts/i);
   assert.doesNotMatch(all, /we(?:'ll| will) send|reply yes|confirm/i);
+  assert.doesNotMatch(all, /carrier approval|waiting for (?:the )?carrier/i);   // verification is complete; the preview must not say otherwise
 });
 
 test("preview component is inert: disabled controls, no fetch, no form submit, shows the real consent wording", () => {

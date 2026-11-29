@@ -75,7 +75,8 @@ export function isStandalonePreview(env: Record<string, string | undefined> = pr
 }
 
 export const PREVIEW_COPY = {
-  banner: "Text sign-up is not open yet. We are waiting for carrier approval of our messaging number. This page shows exactly what you will agree to when sign-up opens.",
+  // No reason is given: carrier verification is done (2026-11-28), so "waiting for carrier approval" is no longer true.
+  banner: "Text sign-up is not open yet. This page shows exactly what you will agree to when sign-up opens.",
   notice: "Nothing on this page collects your number, and Place & Plenty is not sending texts right now. You will not receive any text from Place & Plenty until sign-up opens and you choose to join.",
   button: "Sign-up not open yet",
   stop: "Place & Plenty is not sending texts yet, so there is nothing to stop. Once texts begin, you can reply STOP to any message to opt out, or HELP for help.",
