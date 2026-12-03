@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   lookupGuestPage,
-  submitRsvp,
   submitActivityRsvp,
   claimContribution,
   respondToContribution,
@@ -13,23 +12,16 @@ import {
   registerPhoto,
   isSafeExternalUrl,
   type GuestPageData,
-  type RsvpResponseInput,
 } from "@/lib/guest-api";
 import { toUploadableJpeg } from "@/lib/image";
 import SmsOptIn from "@/components/guest/SmsOptIn";
+import GuestRsvp from "./GuestRsvp";
 
 type LoadState =
   | { kind: "loading" }
   | { kind: "not_found" }
   | { kind: "error" }
   | { kind: "loaded"; data: GuestPageData };
-
-interface PerGuestForm {
-  status: "yes" | "maybe" | "no" | null;
-  dietaryNotes: string;
-  allergyNotes: string;
-  accessibilityNotes: string;
-}
 
 const ARCHIVED_NOTICE =
   "This gathering has been archived and is no longer accepting updates.";
@@ -48,14 +40,6 @@ export default function GuestPageClient({
   const [state, setState] = useState<LoadState>(
     initialData ? { kind: "loaded", data: initialData } : { kind: "loading" }
   );
-  const [guestForms, setGuestForms] = useState<Record<string, PerGuestForm>>(
-    () => (initialData ? buildForms(initialData) : {})
-  );
-  const [plusOneName, setPlusOneName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
-  const [rsvpSubmitted, setRsvpSubmitted] = useState(false);
-  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [readOnly, setReadOnly] = useState(false);
   const [activityBusy, setActivityBusy] = useState<string | null>(null);
   const [activityErrors, setActivityErrors] = useState<Record<string, string>>({});
@@ -95,7 +79,6 @@ export default function GuestPageClient({
         setState({ kind: "error" });
         return;
       }
-      setGuestForms(buildForms(result.data));
       setState({ kind: "loaded", data: result.data });
     }
 
@@ -155,51 +138,6 @@ export default function GuestPageClient({
   const isCancelled = !!data.cancellationMessage;
   const canWrite = !isCancelled && !data.isArchived && !readOnly;
   const firstMemberId = data.partyMembers[0]?.gatheringGuestId;
-
-  function updateGuestForm(id: string, patch: Partial<PerGuestForm>) {
-    setGuestForms((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
-  }
-
-  async function handleRsvpSubmit() {
-    setRsvpError(null);
-    const responses: RsvpResponseInput[] = data.partyMembers
-      .filter((m) => guestForms[m.gatheringGuestId]?.status)
-      .map((m) => {
-        const f = guestForms[m.gatheringGuestId];
-        return {
-          gatheringGuestId: m.gatheringGuestId,
-          status: f.status as "yes" | "maybe" | "no",
-          dietaryNotes: f.dietaryNotes || undefined,
-          allergyNotes: f.allergyNotes || undefined,
-          accessibilityNotes: f.accessibilityNotes || undefined,
-        };
-      });
-
-    if (responses.length === 0) {
-      setRsvpError("Please choose a response for at least one person.");
-      return;
-    }
-
-    setRsvpSubmitting(true);
-    const result = await submitRsvp(
-      token,
-      responses,
-      data.plusOneAllowed ? plusOneName || undefined : undefined,
-      !data.contactEmail.has ? contactEmail || undefined : undefined
-    );
-    setRsvpSubmitting(false);
-
-    if (result.status === 409) {
-      setReadOnly(true);
-      setRsvpError((result.data as any)?.message || ARCHIVED_NOTICE);
-      return;
-    }
-    if (!result.ok) {
-      setRsvpError("That didn't go through. Please try again.");
-      return;
-    }
-    setRsvpSubmitted(true);
-  }
 
   async function handleClaim(
     contributionId: string,
@@ -512,157 +450,13 @@ export default function GuestPageClient({
 
       {/* --- RSVP --- */}
       {!isCancelled && !data.isArchived && (
-        <section className="mt-10 rounded-card border border-sage/30 bg-offwhite p-6 shadow-softer">
-          <h2 className="font-display text-xl text-forest">RSVP</h2>
-
-          {rsvpSubmitted ? (
-            <p className="mt-4 font-body text-forest/80">
-              Thanks — your response has been recorded.
-            </p>
-          ) : (
-            <div className="mt-5 space-y-6">
-              {data.partyMembers.map((member) => {
-                const form = guestForms[member.gatheringGuestId];
-                if (!form) return null;
-                return (
-                  <div
-                    key={member.gatheringGuestId}
-                    className="border-b border-sage/20 pb-5 last:border-b-0"
-                  >
-                    <p className="font-body font-semibold text-forest">
-                      {member.firstName}
-                      {member.lastName ? ` ${member.lastName}` : ""}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {(["yes", "maybe", "no"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() =>
-                            updateGuestForm(member.gatheringGuestId, {
-                              status: opt,
-                            })
-                          }
-                          className={`rounded-full border px-4 py-1.5 font-body text-sm capitalize transition-colors duration-400 ${
-                            form.status === opt
-                              ? "border-forest bg-forest text-offwhite"
-                              : "border-sage/40 text-forest hover:bg-sage/10"
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-
-                    {form.status === "yes" && (
-                      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                        <input
-                          type="text"
-                          aria-label={`Dietary notes for ${member.firstName}`}
-                          placeholder="Dietary notes"
-                          value={form.dietaryNotes}
-                          maxLength={500}
-                          onChange={(e) =>
-                            updateGuestForm(member.gatheringGuestId, {
-                              dietaryNotes: e.target.value,
-                            })
-                          }
-                          className="rounded-md border border-sage/40 bg-white px-3 py-2 font-body text-sm text-forest"
-                        />
-                        <input
-                          type="text"
-                          aria-label={`Allergies for ${member.firstName}`}
-                          placeholder="Allergies"
-                          value={form.allergyNotes}
-                          maxLength={500}
-                          onChange={(e) =>
-                            updateGuestForm(member.gatheringGuestId, {
-                              allergyNotes: e.target.value,
-                            })
-                          }
-                          className="rounded-md border border-sage/40 bg-white px-3 py-2 font-body text-sm text-forest"
-                        />
-                        <input
-                          type="text"
-                          aria-label={`Accessibility notes for ${member.firstName}`}
-                          placeholder="Accessibility notes"
-                          value={form.accessibilityNotes}
-                          maxLength={500}
-                          onChange={(e) =>
-                            updateGuestForm(member.gatheringGuestId, {
-                              accessibilityNotes: e.target.value,
-                            })
-                          }
-                          className="rounded-md border border-sage/40 bg-white px-3 py-2 font-body text-sm text-forest"
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {data.plusOneAllowed && (
-                <div>
-                  <label
-                    htmlFor="plus-one"
-                    className="mb-1 block font-body text-sm font-semibold text-forest"
-                  >
-                    Bringing someone? ({data.plusOneLimit} allowed)
-                  </label>
-                  <input
-                    id="plus-one"
-                    type="text"
-                    placeholder="Guest name"
-                    value={plusOneName}
-                    onChange={(e) => setPlusOneName(e.target.value)}
-                    className="w-full rounded-md border border-sage/40 bg-white px-3 py-2 font-body text-sm text-forest"
-                  />
-                </div>
-              )}
-
-              {!data.contactEmail.has && (
-                <div>
-                  <label
-                    htmlFor="contact-email"
-                    className="mb-1 block font-body text-sm font-semibold text-forest"
-                  >
-                    Email for updates about this gathering{" "}
-                    <span className="font-normal text-forest/50">
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="contact-email"
-                    type="email"
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
-                    className="w-full rounded-md border border-sage/40 bg-white px-3 py-2 font-body text-sm text-forest"
-                  />
-                </div>
-              )}
-              {data.contactEmail.has && data.contactEmail.masked && (
-                <p className="font-body text-xs text-forest/50">
-                  We&rsquo;ll send updates to {data.contactEmail.masked}.
-                </p>
-              )}
-
-              {rsvpError && (
-                <p role="alert" className="font-body text-sm text-error">
-                  {rsvpError}
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={handleRsvpSubmit}
-                disabled={rsvpSubmitting || readOnly}
-                className="w-full rounded-full bg-forest px-6 py-3 font-body font-semibold text-offwhite transition-colors duration-400 hover:bg-forest/90 disabled:opacity-60"
-              >
-                {rsvpSubmitting ? "Sending…" : "Send RSVP"}
-              </button>
-            </div>
-          )}
-        </section>
+        <GuestRsvp
+          token={token}
+          data={data}
+          readOnly={readOnly}
+          onClosed={() => setReadOnly(true)}
+          onData={(next) => setState({ kind: "loaded", data: next })}
+        />
       )}
 
       {/* --- Optional SMS opt-in (renders nothing unless NEXT_PUBLIC_SMS_GUEST_OPT_IN === "true") --- */}
@@ -1252,20 +1046,4 @@ export default function GuestPageClient({
       )}
     </div>
   );
-}
-
-function buildForms(data: GuestPageData): Record<string, PerGuestForm> {
-  const forms: Record<string, PerGuestForm> = {};
-  data.partyMembers.forEach((m) => {
-    forms[m.gatheringGuestId] = {
-      status:
-        m.rsvpStatus === "yes" || m.rsvpStatus === "maybe" || m.rsvpStatus === "no"
-          ? m.rsvpStatus
-          : null,
-      dietaryNotes: m.dietaryNotes ?? "",
-      allergyNotes: m.allergyNotes ?? "",
-      accessibilityNotes: m.accessibilityNotes ?? "",
-    };
-  });
-  return forms;
 }
