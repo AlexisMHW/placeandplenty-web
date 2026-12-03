@@ -75,7 +75,7 @@ export default function SmsOptInStandalone() {
 }
 
 // "Stop texts": a person revokes their OWN consent by typing their number. No checkbox, no login. Works even if they never received a text.
-// "Done" is shown only after the server confirms. The only way back on is replying START to a Place & Plenty text (a later sign-up here never undoes a stop).
+// "Done" is shown only after the server confirms. START never turns texts back on: the only way back is a new sign-up here confirmed by a YES text.
 export function SmsStopTexts() {
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");

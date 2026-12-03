@@ -33,9 +33,12 @@ export const STANDALONE_COPY = {
 export const STANDALONE_ACTION_REVOKE = "revoke";
 export const REVOKE_MIN_FILL_MS = 1000;   // a revoke is just a number; lower floor than opt-in so a real STOP request is never silently dropped
 
+// Founder rule 2026-11-29: START never restores anything, and after any stop (a reply STOP, this page's "Stop texts", or both) the ONLY way back
+// is a new sign-up on this page confirmed by a YES text from that phone. The copy says exactly that. Shown only when the sign-up is switched on.
 export const REVOKE_COPY = {
+  intro: "Want to stop? Reply STOP to any Place & Plenty text, or enter your number here and we will stop texting it. This applies to everything Place & Plenty sends. To turn texts back on later, sign up again on this page and then text YES from that phone.",
   needPhone: "Please enter a valid US mobile number.",
-  success: "Done. If this number was signed up, it is now opted out and Place & Plenty will send it no more texts. You can also reply STOP to any Place & Plenty text. To turn texts back on later, reply START to a Place & Plenty text.",
+  success: "Done. If this number was signed up, it is now opted out, and Place & Plenty will send it no more texts. To turn texts back on later, sign up again on this page and then text YES from that phone. You can also reply STOP to any Place & Plenty text.",
   rateLimited: "Too many attempts. Please wait a few minutes and try again. You can also reply STOP to any Place & Plenty text.",
   unavailable: "Stopping texts from this page isn't available right now. Nothing was saved. You can reply STOP to any Place & Plenty text to opt out.",
   failed: "Something went wrong and nothing was saved. Please try again, or reply STOP to any Place & Plenty text.",
@@ -49,7 +52,8 @@ export function isStandalonePreview(env: Record<string, string | undefined> = pr
 }
 
 export const PREVIEW_COPY = {
-  banner: "Text sign-up is not open yet. We are waiting for carrier approval of our messaging number. This page shows exactly what you will agree to when sign-up opens.",
+  // No reason is given: carrier verification is done (2026-11-28), so "waiting for carrier approval" is no longer true.
+  banner: "Text sign-up is not open yet. This page shows exactly what you will agree to when sign-up opens.",
   notice: "Nothing on this page collects your number, and Place & Plenty is not sending texts right now. You will not receive any text from Place & Plenty until sign-up opens and you choose to join.",
   button: "Sign-up not open yet",
   stop: "Place & Plenty is not sending texts yet, so there is nothing to stop. Once texts begin, you can reply STOP to any message to opt out, or HELP for help.",

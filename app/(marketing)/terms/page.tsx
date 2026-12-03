@@ -91,7 +91,7 @@ export default function TermsPage() {
         &amp; Plenty SMS messages before texts are sent. Consent is
         voluntary and is not required to use or purchase the service.
         Message frequency varies by gathering, and message and data rates
-        may apply. Recipients may reply <strong>STOP</strong> to opt out or
+        may apply. Recipients may reply <strong>STOP</strong> to opt out or{" "}
         <strong>HELP</strong> for assistance. Hosts must not circumvent
         opt-outs or enter consent on another person&apos;s behalf.
       </p>
@@ -99,7 +99,7 @@ export default function TermsPage() {
         SMS availability may depend on carrier requirements, verification,
         destination and plan limits. We may block messages or suspend SMS
         access to prevent abuse, comply with law or honor recipient
-        preferences. See our <Link href="/privacy">Privacy Policy</Link>
+        preferences. See our <Link href="/privacy">Privacy Policy</Link>{" "}
         for details on phone numbers, consent records and messaging providers.
       </p>
 

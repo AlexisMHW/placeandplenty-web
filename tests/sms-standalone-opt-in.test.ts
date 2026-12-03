@@ -145,10 +145,14 @@ test("revoke UI/route contract: Stop texts form on the page, states STOP reply, 
   assert.match(ui, /export function SmsStopTexts/); assert.match(ui, /action: "revoke"/); assert.match(ui, /name="website"/);
   assert.doesNotMatch(ui, /SERVICE_ROLE|functions\/v1|ANON_KEY/);
   const page = read("app/sms-opt-in/page.tsx");
-  for (const n of ["SmsStopTexts", "Stop texts", "Reply STOP to any Place &amp; Plenty text", "sms-stop-card", "will not turn texts back on"]) assert.ok(page.includes(n), n);
+  for (const n of ["SmsStopTexts", "Stop texts", "sms-stop-card", "REVOKE_COPY.intro"]) assert.ok(page.includes(n), n);
+  assert.match(REVOKE_COPY_TEXT(), /Reply STOP to any Place & Plenty text/);
   const route = read("app/api/sms-opt-in/route.ts");
   assert.match(route, /forwardStandaloneRevoke/); assert.match(route, /allowRevoke/); assert.match(route, /origin !== new URL\(request\.url\)\.origin/); assert.doesNotMatch(route, /SERVICE_ROLE/);
-  assert.match(read("lib/sms-standalone-opt-in.ts"), /reply START/i);
+  // Founder rule 2026-11-29: START never turns texts back on; the way back is a new sign-up confirmed by a YES text.
+  assert.doesNotMatch(REVOKE_COPY_TEXT(), /START/);
+  assert.match(REVOKE_COPY_TEXT(), /sign up again on this page and then text YES/);
+  assert.doesNotMatch(page, /START/);
 });
 
 test("preview mode: only exact 'true', never alongside the live flag, and the API stays closed", () => {
@@ -181,4 +185,21 @@ test("terms, privacy and support link to the SMS opt-in preview", () => {
     assert.match(read(f), /href="\/sms-opt-in"/, f);
   }
   assert.match(read("app/(marketing)/terms/page.tsx"), /<\/Link>\{" "\}\s*\(sign-up is not open yet\)/);
+});
+
+// Live-site SMS copy update approved 2026-12-03 (three narrow changes).
+import { REVOKE_COPY as RC_LIVE, PREVIEW_COPY as PC_LIVE } from "../lib/sms-standalone-opt-in.ts";
+function REVOKE_COPY_TEXT(): string { return Object.values(RC_LIVE).join(" "); }
+
+test("preview banner no longer claims we are waiting for carrier approval", () => {
+  assert.doesNotMatch(PC_LIVE.banner, /carrier/i);
+  assert.equal(PC_LIVE.banner, "Text sign-up is not open yet. This page shows exactly what you will agree to when sign-up opens.");
+});
+
+test("Privacy and Terms SMS sections keep the space after STOP and after the Privacy Policy link", () => {
+  const privacy = read("app/(marketing)/privacy/page.tsx");
+  const terms = read("app/(marketing)/terms/page.tsx");
+  assert.match(privacy, /reply <strong>STOP<\/strong>\{" "\}\n\s+to opt out/);
+  assert.match(terms, /to opt out or\{" "\}\n\s+<strong>HELP<\/strong>/);
+  assert.match(terms, /Privacy Policy<\/Link>\{" "\}\n\s+for details/);
 });

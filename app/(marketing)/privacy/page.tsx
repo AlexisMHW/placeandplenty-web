@@ -277,7 +277,7 @@ export default function PrivacyPage() {
       <p>
         SMS consent is optional and is not a condition of purchasing or using
         Place &amp; Plenty. Message frequency varies by gathering. Message
-        and data rates may apply. Recipients can reply <strong>STOP</strong>
+        and data rates may apply. Recipients can reply <strong>STOP</strong>{" "}
         to opt out or <strong>HELP</strong> for assistance. We may retain
         limited suppression records after an opt-out so that the number is not
         contacted again without valid renewed consent. The consent wording
