@@ -364,10 +364,11 @@ export function joinNames(names: string[]): string {
 export function outcomeNotes(
   o: Extract<GuestReplyOutcome, { kind: "saved" }>,
   limit: number,
-  host: string
+  host: string | null | undefined
 ): string[] {
   const notes: string[] = [];
-  const who = host.trim() || "your host";
+  // guest-page-lookup can return a null host name, so never call trim() on it directly.
+  const who = (host ?? "").trim() || "your host";
   const allow = `Your invitation allows ${limit} extra ${limit === 1 ? "guest" : "guests"} in total.`;
   if (o.closedMessage) notes.push(o.closedMessage);
   if (o.extrasUnchecked.length > 0)
