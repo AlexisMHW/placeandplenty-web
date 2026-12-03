@@ -28,8 +28,7 @@ test("Privacy: the SMS section is exactly the live one, in the live place (after
   assert.ok(src.indexOf("We do not sell personal information") < src.indexOf(PRIVACY_SMS_H2));
   assert.equal(src.split(PRIVACY_SMS_H2).length - 1, 1);
   assert.match(src, /lastUpdated="18 November 2026"/);
-  // the newer integration disclosures stay (this restore adds the SMS section only)
-  for (const n of ["Website analytics", "RevenueCat"]) assert.ok(src.includes(n), n);
+  // On the integration branch this test also checks that its newer disclosures ("Website analytics", "RevenueCat") stay; main does not have them yet.
 });
 
 test("Terms: the SMS section is exactly the live one, before Acceptable use; date as live", () => {

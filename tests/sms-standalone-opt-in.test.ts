@@ -229,10 +229,14 @@ test("START wording (founder rule 2026-11-29): no copy says START turns texts ba
   // nothing in the web SMS copy (live, preview, guest path, en and es) offers START as a way back on its own
   const all = [...Object.values(STANDALONE_COPY).flat(), ...Object.values(REVOKE_COPY), ...Object.values(PREVIEW_COPY)].join("\n");
   assert.doesNotMatch(all, /(?:reply|text|send) START (?:to (?:that|any|a) |to resubscribe|to turn texts back on)/i);
-  const guest = read("lib/sms-guest-consent.ts");
-  assert.doesNotMatch(guest, /Reply START to that number|Responde START a ese número/);
-  assert.match(guest, /START by itself does not turn texts back on\./); assert.match(guest, /START por sí solo no reactiva los mensajes\./);
-  for (const f of ["lib/sms-standalone-opt-in.ts", "components/guest/SmsOptInStandalone.tsx", "lib/sms-guest-consent.ts", "docs/handoff/20261118/TELNYX_OPT_IN_EVIDENCE.md"])
+  // The per-gathering guest path (lib/sms-guest-consent.ts) exists only on the integration branch; main has no such file, so it is checked only where present.
+  const hasGuest = existsSync(new URL("../lib/sms-guest-consent.ts", import.meta.url));
+  if (hasGuest) {
+    const guest = read("lib/sms-guest-consent.ts");
+    assert.doesNotMatch(guest, /Reply START to that number|Responde START a ese número/);
+    assert.match(guest, /START by itself does not turn texts back on\./); assert.match(guest, /START por sí solo no reactiva los mensajes\./);
+  }
+  for (const f of ["lib/sms-standalone-opt-in.ts", "components/guest/SmsOptInStandalone.tsx", ...(hasGuest ? ["lib/sms-guest-consent.ts"] : []), "docs/handoff/20261118/TELNYX_OPT_IN_EVIDENCE.md"])
     assert.doesNotMatch(read(f), /only way back on is replying START|Reply START to resubscribe\."\s*$/m, f);
 });
 
